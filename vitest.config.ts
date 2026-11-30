@@ -33,11 +33,13 @@ const alias = [
 ];
 
 // Scroll-driven animations and layout need a real browser; jsdom can't run them.
-const browser = () => ({
+// The core runs in all three engines; connectors only add framework glue, so Chromium covers them.
+type Engine = "chromium" | "firefox" | "webkit";
+const browser = (engines: Engine[] = ["chromium"]) => ({
   enabled: true,
   headless: true,
   provider: playwright(),
-  instances: [{ browser: "chromium" as const }],
+  instances: engines.map((engine) => ({ browser: engine })),
   viewport: { width: 1280, height: 720 },
 });
 
@@ -50,7 +52,7 @@ export default defineConfig({
         test: {
           name: "core",
           include: ["packages/core/test/**/*.test.ts"],
-          browser: browser(),
+          browser: browser(["chromium", "firefox", "webkit"]),
         },
       },
       {

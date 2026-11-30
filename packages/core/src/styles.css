@@ -11,8 +11,9 @@
  * the page scrolls, for --sp-pin of scrolling. View timelines ignore transforms, so this doesn't feed back.
  *
  * Stage effects (transition, alternate-slide-in, reveal-slide-in) animate a registered custom property with the
- * scroll position. Each step change flips a computed value on the children, which starts an ordinary CSS
- * transition: the "trigger then timed animation" behaviour, without JavaScript.
+ * scroll position, and each child derives from it whether it is shown. The elements' JavaScript mirrors that state
+ * onto the children as a data-sp-on attribute, whose changes start ordinary CSS transitions: the "trigger then
+ * timed animation" behaviour. Before the JavaScript runs, the derived values apply directly.
  *
  * Everything is in the `scroll-presentation` cascade layer, so any unlayered author style overrides it.
  */
@@ -30,7 +31,8 @@
 }
 
 @property --sp-revealed {
-  syntax: "<integer>";
+  /* A <number> rounded where it's used: Safari interpolates <integer> custom properties without rounding. */
+  syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
@@ -43,6 +45,8 @@
     position: relative;
     /* Clips sideways and pinned slides without making the presentation a scroll container. */
     overflow: clip;
+    /* Pinned slides move as the page scrolls, so they must never be scroll-anchoring targets. */
+    overflow-anchor: none;
   }
 
   scroll-presentation:not([full-screen]) {
@@ -181,7 +185,7 @@
         --sp-length: calc(var(--sp-stage) + var(--sp-pin));
         --sp-active: clamp(
           -1,
-          round(up, var(--sp-progress), 1) - 1,
+          round(up, var(--sp-progress) * var(--sp-count, 1), 1) - 1,
           var(--sp-count, 1) - 1
         );
         animation:
@@ -268,10 +272,42 @@
 
       scroll-slide[effect="reveal-slide-in"] > * {
         transform: translateX(
-          calc((1 - var(--sp-revealed)) * var(--sp-direction) * 100%)
+          calc(
+            (1 - round(nearest, var(--sp-revealed), 1)) * var(--sp-direction) *
+              100%
+          )
         );
         transition: transform var(--sp-duration, 1s)
           calc(var(--sp-index, 0) * var(--sp-stagger, 0.1s));
+      }
+
+      /*
+       * Once the elements' JavaScript runs, it marks stage slides with data-sp-staged and mirrors the step above
+       * onto the children as data-sp-on. Engines differ on whether a value derived from an animation may start a
+       * transition (Firefox doesn't); an attribute change always does, so the timed effect runs everywhere.
+       */
+      scroll-slide[effect="transition"][data-sp-staged] > * {
+        opacity: 0;
+      }
+
+      scroll-slide[effect="transition"][data-sp-staged] > [data-sp-on] {
+        opacity: 1;
+      }
+
+      scroll-slide:is(
+          [effect="alternate-slide-in"],
+          [effect="reveal-slide-in"]
+        )[data-sp-staged]
+        > * {
+        transform: translateX(calc(var(--sp-direction) * 100%));
+      }
+
+      scroll-slide:is(
+          [effect="alternate-slide-in"],
+          [effect="reveal-slide-in"]
+        )[data-sp-staged]
+        > [data-sp-on] {
+        transform: none;
       }
     }
   }
@@ -316,11 +352,12 @@
 }
 
 @keyframes sp-progress {
+  /* No var() here: Firefox and Safari don't interpolate registered properties whose keyframes use var(). */
   from {
     --sp-progress: 0;
   }
   to {
-    --sp-progress: var(--sp-count, 1);
+    --sp-progress: 1;
   }
 }
 

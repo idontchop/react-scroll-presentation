@@ -151,6 +151,36 @@ export class ScrollSlideElement extends Base {
     }
   }
 
+  /**
+   * @internal Mirrors this stage slide's CSS step (--sp-active, or --sp-revealed for reveal-slide-in) onto its
+   * children as `data-sp-on`. The presentation calls it while the slide is near the viewport.
+   */
+  syncStage(): void {
+    const effect = this.effect;
+    if (!effect || !STAGE_EFFECTS.includes(effect)) return;
+    const style = getComputedStyle(this);
+    let shown: (index: number) => boolean;
+    if (effect === "reveal-slide-in") {
+      const revealed =
+        Number.parseFloat(style.getPropertyValue("--sp-revealed")) >= 0.5;
+      shown = () => revealed;
+    } else {
+      const value = Math.round(
+        Number.parseFloat(style.getPropertyValue("--sp-active")),
+      );
+      const active = Number.isNaN(value) ? -1 : value;
+      const keepFirst = this.staticFirstChild;
+      shown =
+        effect === "transition"
+          ? (index) => index === active || (keepFirst && index === 0)
+          : (index) => index <= active || (keepFirst && index === 0);
+    }
+    this.#indexed.forEach((child, index) =>
+      child.toggleAttribute("data-sp-on", shown(index)),
+    );
+    this.toggleAttribute("data-sp-staged", true);
+  }
+
   #syncNumbers(): void {
     for (const [, attribute, variable] of NUMBER_OPTIONS) {
       const value = parseNumber(this.getAttribute(attribute));
@@ -191,7 +221,10 @@ export class ScrollSlideElement extends Base {
       (child): child is HTMLElement => child instanceof HTMLElement,
     );
     for (const child of this.#indexed) {
-      if (!children.includes(child)) child.style.removeProperty("--sp-index");
+      if (!children.includes(child)) {
+        child.style.removeProperty("--sp-index");
+        child.removeAttribute("data-sp-on");
+      }
     }
     children.forEach((child, index) =>
       child.style.setProperty("--sp-index", `${index}`),
@@ -204,6 +237,8 @@ export class ScrollSlideElement extends Base {
       for (const child of children) this.#childSizes.observe(child);
       this.#measureContent();
     }
+    // New children need their state right away rather than on the next scroll.
+    if (this.hasAttribute("data-sp-staged")) this.syncStage();
   }
 
   /** Height the children occupy; scroll-speed is measured in it unless `scroll-viewport` is set. */
@@ -225,9 +260,13 @@ export class ScrollSlideElement extends Base {
     this.#childList?.disconnect();
     this.#childList = undefined;
     this.#stopMeasuring();
-    for (const child of this.#indexed) child.style.removeProperty("--sp-index");
+    for (const child of this.#indexed) {
+      child.style.removeProperty("--sp-index");
+      child.removeAttribute("data-sp-on");
+    }
     this.#indexed = [];
     this.style.removeProperty("--sp-count");
+    this.removeAttribute("data-sp-staged");
   }
 }
 
@@ -243,12 +282,14 @@ export class ScrollPresentationElement extends Base {
   #slides: ScrollSlideElement[] = [];
   /** Unpinned top of each slide, relative to the start of the presentation's scrollable content. */
   #tops: number[] = [];
+  #heights: number[] = [];
   /** Document offset of the presentation (full-screen mode). */
   #offset = 0;
   #current = -1;
   #reported = -1;
   #dirty = true;
   #frame = 0;
+  #trailing = 0;
   #scroller: Window | HTMLElement | null = null;
   #sizes: ResizeObserver | undefined;
   #mutations: MutationObserver | undefined;
@@ -276,7 +317,9 @@ export class ScrollPresentationElement extends Base {
     this.#mutations = undefined;
     this.#sizes = undefined;
     if (this.#frame) cancelAnimationFrame(this.#frame);
+    if (this.#trailing) cancelAnimationFrame(this.#trailing);
     this.#frame = 0;
+    this.#trailing = 0;
   }
 
   attributeChangedCallback(): void {
@@ -391,17 +434,42 @@ export class ScrollPresentationElement extends Base {
     this.#tops = slides.map(
       (slide) => slide.getBoundingClientRect().top - origin,
     );
+    this.#heights = slides.map((slide) => slide.offsetHeight);
     this.removeAttribute(MEASURING);
 
     this.#offset = box.top + window.scrollY;
     this.#slides = slides;
   }
 
+  #position(): number {
+    return this.fullScreen ? window.scrollY - this.#offset : this.scrollTop;
+  }
+
+  /**
+   * Mirrors the CSS step of stage slides near the viewport onto their children. Runs once more on the next frame,
+   * because scroll timelines can lag the scroll position by a frame and the scrolling may have stopped.
+   */
+  #syncStages(trailing = false): void {
+    const viewport = this.fullScreen ? window.innerHeight : this.clientHeight;
+    const position = this.#position();
+    this.#slides.forEach((slide, index) => {
+      const top = this.#tops[index] ?? 0;
+      const height = this.#heights[index] ?? 0;
+      const near =
+        top < position + 2 * viewport && top + height > position - viewport;
+      if (near && typeof slide.syncStage === "function") slide.syncStage();
+    });
+    if (!trailing && !this.#trailing) {
+      this.#trailing = requestAnimationFrame(() => {
+        this.#trailing = 0;
+        if (this.isConnected) this.#syncStages(true);
+      });
+    }
+  }
+
   #update(report: boolean): void {
     this.#ensureMeasured();
-    const position = this.fullScreen
-      ? window.scrollY - this.#offset
-      : this.scrollTop;
+    const position = this.#position();
     let current = this.#slides.length ? 0 : -1;
     // A pixel of tolerance so scrollToSlide lands on its target despite rounding.
     this.#tops.forEach((top, index) => {
@@ -410,6 +478,7 @@ export class ScrollPresentationElement extends Base {
     this.#current = current;
 
     if (!report) return;
+    this.#syncStages();
     const previous = this.#reported;
     this.#reported = current;
     const slide = this.#slides[current];
