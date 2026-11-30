@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "npm run build --workspaces",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && vue-tsc -p examples/vue",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

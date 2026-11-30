@@ -246,7 +246,7 @@ export class ScrollPresentationElement extends Base {
   /** Document offset of the presentation (full-screen mode). */
   #offset = 0;
   #current = -1;
-  #reported: number | null = null;
+  #reported = -1;
   #dirty = true;
   #frame = 0;
   #scroller: Window | HTMLElement | null = null;
@@ -262,6 +262,10 @@ export class ScrollPresentationElement extends Base {
       this.#sizes = new ResizeObserver(() => this.slidesChanged());
     }
     this.#listen();
+    // The slide in view when the presentation connects is the baseline; slidechange reports changes from it.
+    this.#dirty = true;
+    this.#update(false);
+    this.#reported = this.#current;
     this.slidesChanged();
   }
 
@@ -406,11 +410,10 @@ export class ScrollPresentationElement extends Base {
     this.#current = current;
 
     if (!report) return;
-    // The first report establishes the starting slide without an event.
     const previous = this.#reported;
     this.#reported = current;
     const slide = this.#slides[current];
-    if (previous !== null && current !== previous && slide) {
+    if (current !== previous && slide) {
       const detail: SlideChangeDetail = {
         name: slideName(slide, current),
         index: current,

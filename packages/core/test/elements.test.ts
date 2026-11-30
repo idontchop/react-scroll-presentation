@@ -147,6 +147,17 @@ describe("<scroll-presentation>", () => {
     expect(events[0]!.slide).toBe(presentation.querySelector('[name="three"]'));
   });
 
+  test("reports a change that happens before the first animation frame", async () => {
+    const presentation = mount(scroller);
+    const names: string[] = [];
+    presentation.addEventListener("slidechange", (event) =>
+      names.push(event.detail.name),
+    );
+    presentation.scrollTop = 650;
+    await frames(2);
+    expect(names).toEqual(["three"]);
+  });
+
   test("scrollToSlide accepts a name or an index", () => {
     const presentation = mount(scroller);
     expect(presentation.scrollToSlide("three")).toBe(true);
