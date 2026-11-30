@@ -18,7 +18,24 @@
     "directory": "packages/angular"
   },
   "bugs": "https://github.com/idontchop/react-scroll-presentation/issues",
-  "sideEffects": false,
+  "type": "module",
+  "module": "./dist/fesm2022/ng-scroll-presentation.mjs",
+  "typings": "./dist/types/ng-scroll-presentation.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/types/ng-scroll-presentation.d.ts",
+        "default": "./dist/fesm2022/ng-scroll-presentation.mjs"
+      }
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
   "engines": {
     "node": ">=24"
   },
@@ -27,7 +44,8 @@
     "provenance": true
   },
   "scripts": {
-    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json"
+    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && node ../../scripts/finalize-angular.mjs",
+    "check:package": "publint --strict && attw --pack . --profile esm-only"
   },
   "dependencies": {
     "@scroll-presentation/core": "0.0.0",
