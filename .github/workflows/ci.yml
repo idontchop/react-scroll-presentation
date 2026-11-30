@@ -1,3 +1,23 @@
+# CI: checks every pull request and every push to main. It never publishes or deploys, and only has read access.
+#
+# One job runs these in order, stopping at the first failure:
+#   format check -> lint -> type-check -> build all packages -> tests in real browsers
+#   -> package validation (publint, attw, pack dry run) -> Storybook build -> examples site build
+# Its name, "Lint, test and build", is a required status check on main: a pull request can't merge until it passes.
+#
+# From push to release:
+#   1. Push a branch and open a pull request. If it changes a published package, add a changeset
+#      (`npm run changeset`) that describes the change and picks the version bump.
+#   2. This workflow runs on the pull request. Merge once it passes.
+#   3. The merge is a push to main. That runs this workflow again and starts release.yml, which:
+#      - always rebuilds the demo site (examples and Storybook) and deploys it to GitHub Pages;
+#      - if main has unreleased changesets, opens or updates the "Version packages" pull request, which bumps
+#        the package versions and writes the changelogs. Nothing is published yet.
+#   4. Merging the "Version packages" pull request is the release. release.yml builds and packs the packages,
+#      publishes them to npm (trusted publishing, no stored token; the `npm` environment can require an approval
+#      first), and creates the git tags and GitHub releases.
+#
+# release.yml's header covers prerelease versions. CONTRIBUTING.md lists the commands for running these checks locally.
 name: CI
 
 on:
