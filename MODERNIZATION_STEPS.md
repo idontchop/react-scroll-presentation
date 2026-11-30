@@ -16,6 +16,67 @@ so the core avoids them, and the later phases target the core.
 
 ---
 
+## Status (2026-11-30)
+
+Implemented on the `modernize` branch, following the suggested execution order. Everything below is done except
+the account steps listed at the end.
+
+| Phase | Status                                                                                                                                                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2     | Retired. The old `src/` (and `styled-components`) is deleted; `react-scroll-presentation` is now a connector. Its `Presentation` / `ConfigurableSlide` keep the 0.x props, with C1 fixed (one effect, fixed precedence).       |
+| 3     | Done: [README](README.md), a README per package (the core's is the element, effect and styling reference), [CONTRIBUTING](CONTRIBUTING.md), [LICENSE](LICENSE), Changesets changelogs, TSDoc on exports, one story per effect. |
+| 4     | Done: acceptance tests on `examples/vanilla`, unit tests, connector smoke tests (React, Vue, Angular, plus React server rendering). Core tests run in Chromium, Firefox and WebKit. ESLint, Prettier and a CI workflow.        |
+| 5     | Done: the core, all eight effects (including working `slide-out` and `reveal-slide-in`), npm workspace, three connectors, a playground per framework.                                                                          |
+| 6     | Done in the repository: package metadata and `exports`, `publint` / `attw` / `npm pack` in CI, Changesets in `next` pre mode, a trusted-publishing release workflow, GitHub Pages deploy.                                      |
+
+**Decisions** (from the review before implementation): static layout for browsers without scroll-driven animations
+(no polyfill); stage effects keep "trigger, then timed animation"; `slide-out` and `reveal-slide-in` are fixed,
+not dropped; the non-full-screen mode (presentation as its own scroller) stays; the React wrappers accept the 0.x
+props; Storybooks for core (HTML) and React, composed; Prettier defaults; first versions `0.1.0-next.N`; Node 24+.
+
+**Deviations from the plan, and why:**
+
+1. **Pinning uses a scroll-linked `translate`, not `position: sticky`** (5.3). A sticky box only moves inside its
+   parent, so a pinned slide would unpin early whenever little content followed it. View timelines ignore
+   transforms, so the translate doesn't feed back into the timeline. Only the header is sticky.
+2. **Stage triggers** (5.4). `animation-trigger` exists only in Chromium. The stage step is a registered custom
+   property animated on the slide's timeline. The elements mirror it onto children as a `data-sp-on` attribute,
+   whose changes start ordinary transitions. Firefox doesn't start transitions from animation-derived values, so
+   the attribute is needed there; the pure-CSS state still applies before JavaScript runs. This is the plan's
+   JavaScript fallback, but based on the CSS state rather than `IntersectionObserver`, which can't see steps inside
+   a pinned slide.
+3. **Current-slide tracking** (5.5) reads the scroll position in a passive, once-per-frame scroll listener against
+   measured slide positions, instead of `IntersectionObserver`: pinned slides stay in the viewport, so
+   intersections can't tell which slide is current. It never writes styles.
+4. **Navigation** (5.5) scrolls to each slide's measured unpinned position with `scrollTo`; `scrollIntoView` would
+   target where a pinned slide currently is.
+5. Stage custom properties are namespaced: `--sp-index` / `--sp-count`.
+6. **TypeScript** (5.7): one TS 7 type-check over every package and example (with path mapping) replaces project
+   references; builds use each ecosystem's tool. `typescript` resolves to TS 6 because Angular's compiler,
+   ng-packagr, vue-tsc, typescript-eslint and rollup-plugin-dts need a compiler API, which TS 7 doesn't have.
+7. The Vue and Angular packages are ESM-only (the Angular Package Format is ESM-only). The Angular package is
+   published from `packages/angular` with `exports` into `dist/`, because Changesets publishes package
+   directories.
+8. The Angular directive's `slideChange` is an `@Output()` `EventEmitter` rather than `output()`, so it also works
+   in JIT-compiled apps and tests.
+9. The release workflow uses the Changesets action's separate `select-mode` / `version` / `pack` / `publish`
+   steps (Changesets 3), so only the publish job gets `id-token: write`.
+10. Engine fixes found by the cross-browser tests: no `var()` in keyframes of registered properties, `<number>`
+    instead of `<integer>` for animated custom properties, and `overflow-anchor: none` on the presentation.
+
+**Still to do with your accounts** (Phase 6, step 1 and the npm side of step 6):
+
+1. On npm, with 2FA enabled: create the `scroll-presentation` organization, then publish a placeholder of each
+   package (`react-scroll-presentation`, `vue-scroll-presentation`, `ng-scroll-presentation`,
+   `@scroll-presentation/core`) so the names are held and their settings pages exist.
+2. For each package on npmjs.com, add a trusted publisher: GitHub Actions, repository
+   `idontchop/react-scroll-presentation`, workflow `release.yml`, environment `npm`. Under **Allowed actions**,
+   allow `npm publish`: Changesets publishes directly and doesn't support staged publishing.
+3. Optionally add required reviewers to the `npm` environment in the GitHub repository settings, to approve each
+   publish.
+
+---
+
 ## Phase 2 — Problems in the current React components
 
 Phase 5 replaces these components, so most of these items go away rather than being fixed. Only fix the

@@ -11,7 +11,7 @@ const coreUrl = (configType?: string) =>
   (configType === "PRODUCTION" ? "./core" : "http://localhost:6007");
 
 const config: StorybookConfig = {
-  stories: ["../stories/**/*.mdx", "../stories/**/*.stories.@(ts|tsx)"],
+  stories: ["../stories/**/*.stories.@(ts|tsx)"],
   addons: [
     "@storybook/addon-docs",
     "@storybook/addon-a11y",
