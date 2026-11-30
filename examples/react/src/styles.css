@@ -51,11 +51,6 @@ h3 {
   padding: 6rem 8vw;
 }
 
-/* The transition effect absolutely positions its children without a width. */
-.panel.stage {
-  width: 100vw;
-}
-
 .panel.alt-1 {
   background: linear-gradient(135deg, var(--darkest), #1b4d5c);
 }
@@ -150,11 +145,6 @@ h3 {
   gap: 0.75rem;
   background: var(--darkest);
   border-bottom: 2px solid var(--cyan);
-}
-
-/* Workaround: the library's header wrapper is sticky but has no z-index, so later slides paint over it. */
-div:has(> div > div > .nav) {
-  z-index: 10;
 }
 
 .brand {

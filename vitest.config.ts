@@ -33,13 +33,13 @@ const alias = [
 ];
 
 // Scroll-driven animations and layout need a real browser; jsdom can't run them.
-const browser = {
+const browser = () => ({
   enabled: true,
   headless: true,
   provider: playwright(),
   instances: [{ browser: "chromium" as const }],
   viewport: { width: 1280, height: 720 },
-};
+});
 
 export default defineConfig({
   resolve: { alias },
@@ -50,7 +50,7 @@ export default defineConfig({
         test: {
           name: "core",
           include: ["packages/core/test/**/*.test.ts"],
-          browser,
+          browser: browser(),
         },
       },
       {
@@ -59,7 +59,7 @@ export default defineConfig({
         test: {
           name: "react",
           include: ["packages/react/test/**/*.test.tsx"],
-          browser,
+          browser: browser(),
         },
       },
       {
@@ -68,7 +68,7 @@ export default defineConfig({
         test: {
           name: "vue",
           include: ["packages/vue/test/**/*.test.ts"],
-          browser,
+          browser: browser(),
         },
       },
       {
@@ -76,7 +76,7 @@ export default defineConfig({
         test: {
           name: "angular",
           include: ["packages/angular/test/**/*.test.ts"],
-          browser,
+          browser: browser(),
         },
       },
       {
@@ -84,14 +84,14 @@ export default defineConfig({
         plugins: [
           storybookTest({ configDir: path("packages/core/.storybook") }),
         ],
-        test: { name: "storybook-core", browser },
+        test: { name: "storybook-core", browser: browser() },
       },
       {
         extends: true,
         plugins: [
           storybookTest({ configDir: path("packages/react/.storybook") }),
         ],
-        test: { name: "storybook-react", browser },
+        test: { name: "storybook-react", browser: browser() },
       },
     ],
   },

@@ -7,7 +7,9 @@ import {
 
 const source = import.meta.env.MODE === "dist" ? "built dist/" : "src/";
 
-const steps = [
+// This playground deliberately uses the 0.x props (fadeOut, transition={…}, title, PresentationContext)
+// to show they still work on top of the web components. New code can use effect="…" and usePresentation().
+const steps: [string, string, string][] = [
   [
     "1",
     "Wrap your content",
@@ -22,7 +24,7 @@ const steps = [
   ["4", "Scroll", "The presentation advances as the reader scrolls."],
 ];
 
-const features = [
+const features: [string, string][] = [
   ["Fade out", "A slide stays pinned and fades as the next one scrolls in."],
   ["Slide in", "Content slides in from the side as it enters the view."],
   ["Transitions", "Several children cross-fade in one place while scrolling."],
