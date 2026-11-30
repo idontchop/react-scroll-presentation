@@ -7,7 +7,7 @@ import {PresentationContext} from "./components/Presentation" // can we get this
  * @param props 
  * @returns 
  */
-const HW = (props: { small?: boolean, title?: string, children?: JSX.Element | JSX.Element[] | string }) => {
+const HW = (props: { small?: boolean, title?: string, children?: React.JSX.Element | React.JSX.Element[] | string }) => {
 
     const bigHelloWorld = useRef<HTMLDivElement>(null)
 

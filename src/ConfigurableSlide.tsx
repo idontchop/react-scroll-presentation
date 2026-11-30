@@ -6,7 +6,7 @@ import {StyleConfig} from './lib/StyleConfig'
 import {ChildrenConfig} from './lib/ChildrenConfig'
 
 interface ConfigureableSlideProps {
-    children?: JSX.Element | JSX.Element[] ,
+    children?: React.JSX.Element | React.JSX.Element[] ,
     slideIn?: any,
     slideMe?: Slide,
     transition?: any,
