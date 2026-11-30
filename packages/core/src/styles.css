@@ -1,0 +1,371 @@
+/*
+ * @scroll-presentation/core styles.
+ *
+ * Effects are CSS scroll-driven animations on each slide's view timeline (--sp-slide). Offsets are measured from
+ * `cover 0%`, when the slide's top enters the bottom of the scrollport, so `cover <length>` means "that far past
+ * the point where the slide's top reaches the bottom of the scrollport", and `cover var(--sp-viewport)` is
+ * where the slide's top reaches the top.
+ *
+ * Pinned slides are not `position: sticky` (a sticky box can only move within its parent, so its pin would depend
+ * on how much content follows it). Instead a scroll-linked `translate` moves the slide down exactly as fast as
+ * the page scrolls, for --sp-pin of scrolling. View timelines ignore transforms, so this doesn't feed back.
+ *
+ * Stage effects (transition, alternate-slide-in, reveal-slide-in) animate a registered custom property with the
+ * scroll position, and each child derives from it whether it is shown. The elements' JavaScript mirrors that state
+ * onto the children as a data-sp-on attribute, whose changes start ordinary CSS transitions: the "trigger then
+ * timed animation" behaviour. Before the JavaScript runs, the derived values apply directly.
+ *
+ * Everything is in the `scroll-presentation` cascade layer, so any unlayered author style overrides it.
+ */
+
+@property --sp-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@property --sp-active {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: -1;
+}
+
+@property --sp-revealed {
+  /* A <number> rounded where it's used: Safari interpolates <integer> custom properties without rounding. */
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@layer scroll-presentation {
+  scroll-presentation {
+    /* The height of the scrollport. Effects measure holds and scroll lengths in it. */
+    --sp-viewport: 100vh;
+    display: block;
+    position: relative;
+    /* Clips sideways and pinned slides without making the presentation a scroll container. */
+    overflow: clip;
+    /* Pinned slides move as the page scrolls, so they must never be scroll-anchoring targets. */
+    overflow-anchor: none;
+  }
+
+  scroll-presentation:not([full-screen]) {
+    --sp-viewport: 100cqh;
+    height: 100vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    container-type: size;
+  }
+
+  /* Set for one synchronous layout while the presentation measures where each slide starts. */
+  scroll-presentation[data-sp-measuring] scroll-slide {
+    position: relative !important;
+    translate: none !important;
+  }
+
+  scroll-slide {
+    --sp-direction: -1;
+    display: block;
+    /* Later slides paint over earlier, pinned ones. */
+    position: relative;
+  }
+
+  scroll-slide[right] {
+    --sp-direction: 1;
+  }
+
+  /* The header pins in every browser: it takes no space and stays above the slides after it. */
+  scroll-slide[effect="header"] {
+    position: sticky;
+    top: 0;
+    height: 0;
+    z-index: var(--sp-header-z-index, 100);
+  }
+
+  /* Typed attr() lets the presets read numeric options before the elements' JavaScript runs. */
+  @supports (x: attr(x type(*))) {
+    scroll-slide[hold] {
+      --sp-hold: attr(hold type(<number>));
+    }
+    scroll-slide[scroll-speed] {
+      --sp-speed: attr(scroll-speed type(<number>));
+    }
+    scroll-slide[transition-speed] {
+      --sp-duration: calc(attr(transition-speed type(<number>)) * 1s);
+    }
+  }
+
+  /* Browsers without scroll-driven animations, and readers who prefer reduced motion, get static slides. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-slide {
+        view-timeline: --sp-slide block;
+      }
+
+      /* :where() keeps this at element specificity, so each effect below can override display. */
+      scroll-slide:where(
+        [effect="fade-out"],
+        [effect="slide-in"],
+        [effect="slide-out"],
+        [effect="slide-me"][hold]:not([hold="0"]),
+        [effect="transition"],
+        [effect="alternate-slide-in"]
+      ) {
+        --sp-pinned: cover var(--sp-viewport) cover
+          calc(var(--sp-viewport) + var(--sp-pin));
+        /* After the next slide has scrolled all the way over this one. */
+        --sp-covered: cover calc(var(--sp-length) + var(--sp-viewport) - 1px)
+          cover calc(var(--sp-length) + var(--sp-viewport));
+        display: flow-root;
+        height: var(--sp-length);
+      }
+
+      /* fade-out: pinned for `hold` viewports, fading while the next slide scrolls over it. */
+      scroll-slide[effect="fade-out"] {
+        --sp-length: calc(var(--sp-hold, 1) * var(--sp-viewport));
+        --sp-pin: var(--sp-length);
+        animation:
+          sp-pin linear both,
+          sp-fade-out linear both;
+        animation-timeline: --sp-slide, --sp-slide;
+        animation-range:
+          var(--sp-pinned),
+          cover var(--sp-length) cover
+            calc(var(--sp-length) + var(--sp-viewport));
+      }
+
+      /* slide-out: pinned for `hold` viewports, sliding out sideways while the next slide scrolls in. */
+      scroll-slide[effect="slide-out"] {
+        --sp-length: calc(var(--sp-hold, 1) * var(--sp-viewport));
+        --sp-pin: var(--sp-length);
+        animation:
+          sp-pin linear both,
+          sp-slide-out linear both;
+        animation-timeline: --sp-slide, --sp-slide;
+        animation-range:
+          var(--sp-pinned),
+          cover var(--sp-length) cover
+            calc(var(--sp-length) + var(--sp-viewport));
+      }
+
+      /* slide-in: slides in during its first viewport of pinned scrolling, then holds until covered. */
+      scroll-slide:is(
+        [effect="slide-in"],
+        [effect="slide-me"][hold]:not([hold="0"])
+      ) {
+        --sp-length: calc((var(--sp-hold, 1) + 1) * var(--sp-viewport));
+        --sp-pin: var(--sp-length);
+        animation:
+          sp-pin linear both,
+          sp-slide-in linear both,
+          sp-hide linear both;
+        animation-timeline: --sp-slide, --sp-slide, --sp-slide;
+        animation-range:
+          var(--sp-pinned),
+          cover var(--sp-viewport) cover calc(2 * var(--sp-viewport)),
+          var(--sp-covered);
+      }
+
+      /* slide-me: moves in sideways with the scroll as it rises into view; pinned only when `hold` is set. */
+      scroll-slide[effect="slide-me"]:not([hold]:not([hold="0"])) {
+        animation: sp-slide-in linear both;
+        animation-timeline: --sp-slide;
+        animation-range: cover 0% cover 50%;
+      }
+
+      /*
+       * Stages: the slide pins with its children on it while `scroll-speed` units of scrolling (viewport heights
+       * with `scroll-viewport`, otherwise the stage's content height) step through the children, then scrolls
+       * away. --sp-active is -1 before the slide pins, then 0 … count-1, one step per equal share of that scroll.
+       */
+      scroll-slide:is([effect="transition"], [effect="alternate-slide-in"]) {
+        --sp-stage: var(--sp-content-height, var(--sp-viewport));
+        --sp-unit: var(--sp-stage);
+        --sp-pin: calc(var(--sp-speed, 1) * var(--sp-unit));
+        --sp-length: calc(var(--sp-stage) + var(--sp-pin));
+        --sp-active: clamp(
+          -1,
+          round(up, var(--sp-progress) * var(--sp-count, 1), 1) - 1,
+          var(--sp-count, 1) - 1
+        );
+        animation:
+          sp-pin linear both,
+          sp-progress linear both;
+        animation-timeline: --sp-slide, --sp-slide;
+        /* Progress starts 2px early so a slide scrolled to exactly (scrollToSlide) already shows a child. */
+        animation-range:
+          var(--sp-pinned),
+          cover calc(var(--sp-viewport) - 2px) cover
+            calc(var(--sp-viewport) + var(--sp-pin));
+      }
+
+      scroll-slide:is(
+          [effect="transition"],
+          [effect="alternate-slide-in"]
+        )[scroll-viewport] {
+        --sp-unit: var(--sp-viewport);
+      }
+
+      scroll-slide:is(
+          [effect="transition"],
+          [effect="alternate-slide-in"]
+        )[full-screen] {
+        --sp-stage: var(--sp-viewport);
+      }
+
+      /* transition: children share one spot and cross-fade, one per step. */
+      scroll-slide[effect="transition"] {
+        display: grid;
+        grid-template-columns: 100%;
+        align-content: start;
+      }
+
+      scroll-slide[effect="transition"] > * {
+        --sp-on: calc(
+          1 -
+            min(
+              1,
+              max(
+                var(--sp-active) - var(--sp-index, 0),
+                var(--sp-index, 0) - var(--sp-active)
+              )
+            )
+        );
+        grid-area: 1 / 1;
+        opacity: var(--sp-on);
+        transition: opacity var(--sp-duration, 1s);
+      }
+
+      scroll-slide[effect="transition"][full-screen] > * {
+        box-sizing: border-box;
+        min-height: var(--sp-viewport);
+      }
+
+      /* alternate-slide-in: children stay stacked and slide in one per step. */
+      scroll-slide[effect="alternate-slide-in"] > * {
+        --sp-on: clamp(0, var(--sp-active) - var(--sp-index, 0) + 1, 1);
+        transform: translateX(
+          calc((1 - var(--sp-on)) * var(--sp-direction) * 100%)
+        );
+        transition: transform var(--sp-duration, 1s);
+      }
+
+      scroll-slide[effect="alternate-slide-in"][full-screen] > * {
+        box-sizing: border-box;
+        min-height: calc(var(--sp-viewport) / var(--sp-count, 1));
+      }
+
+      scroll-slide:is(
+          [effect="transition"],
+          [effect="alternate-slide-in"]
+        )[static-first-child]
+        > :first-child {
+        --sp-on: 1;
+      }
+
+      /* reveal-slide-in: as the slide enters, its children slide in one after another. No extra scrolling. */
+      scroll-slide[effect="reveal-slide-in"] {
+        animation: sp-reveal linear both;
+        animation-timeline: --sp-slide;
+        animation-range: entry 0% entry 100%;
+      }
+
+      scroll-slide[effect="reveal-slide-in"] > * {
+        transform: translateX(
+          calc(
+            (1 - round(nearest, var(--sp-revealed), 1)) * var(--sp-direction) *
+              100%
+          )
+        );
+        transition: transform var(--sp-duration, 1s)
+          calc(var(--sp-index, 0) * var(--sp-stagger, 0.1s));
+      }
+
+      /*
+       * Once the elements' JavaScript runs, it marks stage slides with data-sp-staged and mirrors the step above
+       * onto the children as data-sp-on. Engines differ on whether a value derived from an animation may start a
+       * transition (Firefox doesn't); an attribute change always does, so the timed effect runs everywhere.
+       */
+      scroll-slide[effect="transition"][data-sp-staged] > * {
+        opacity: 0;
+      }
+
+      scroll-slide[effect="transition"][data-sp-staged] > [data-sp-on] {
+        opacity: 1;
+      }
+
+      scroll-slide:is(
+          [effect="alternate-slide-in"],
+          [effect="reveal-slide-in"]
+        )[data-sp-staged]
+        > * {
+        transform: translateX(calc(var(--sp-direction) * 100%));
+      }
+
+      scroll-slide:is(
+          [effect="alternate-slide-in"],
+          [effect="reveal-slide-in"]
+        )[data-sp-staged]
+        > [data-sp-on] {
+        transform: none;
+      }
+    }
+  }
+}
+
+@keyframes sp-pin {
+  from {
+    translate: none;
+  }
+  to {
+    translate: 0 var(--sp-pin);
+  }
+}
+
+@keyframes sp-fade-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes sp-slide-in {
+  from {
+    transform: translateX(calc(var(--sp-direction) * 100%));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes sp-slide-out {
+  to {
+    transform: translateX(calc(var(--sp-direction) * 100%));
+    visibility: hidden;
+  }
+}
+
+@keyframes sp-hide {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes sp-progress {
+  /* No var() here: Firefox and Safari don't interpolate registered properties whose keyframes use var(). */
+  from {
+    --sp-progress: 0;
+  }
+  to {
+    --sp-progress: 1;
+  }
+}
+
+@keyframes sp-reveal {
+  from {
+    --sp-revealed: 0;
+  }
+  to {
+    --sp-revealed: 1;
+  }
+}

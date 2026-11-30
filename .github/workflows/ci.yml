@@ -1,0 +1,86 @@
+# CI: checks every pull request and every push to main. It never publishes or deploys, and only has read access.
+#
+# One job runs these in order, stopping at the first failure:
+#   format check -> lint -> type-check -> build all packages -> tests in real browsers
+#   -> package validation (publint, attw, pack dry run) -> Storybook build -> examples site build
+# Its name, "Lint, test and build", is a required status check on main: a pull request can't merge until it passes.
+#
+# From push to release:
+#   1. Push a branch and open a pull request. If it changes a published package, add a changeset
+#      (`npm run changeset`) that describes the change and picks the version bump.
+#   2. This workflow runs on the pull request. Merge once it passes.
+#   3. The merge is a push to main. That runs this workflow again and starts release.yml, which:
+#      - always rebuilds the demo site (examples and Storybook) and deploys it to GitHub Pages;
+#      - if main has unreleased changesets, opens or updates the "Version packages" pull request, which bumps
+#        the package versions and writes the changelogs. Nothing is published yet.
+#   4. Merging the "Version packages" pull request is the release. release.yml builds and packs the packages,
+#      publishes them to npm (trusted publishing, no stored token; the `npm` environment can require an approval
+#      first), and creates the git tags and GitHub releases.
+#
+# release.yml's header covers prerelease versions. CONTRIBUTING.md lists the commands for running these checks locally.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    # This job name is the required status check on main.
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    env:
+      STORYBOOK_DISABLE_TELEMETRY: 1
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The core's tests run in all three engines; connector and story tests run in Chromium.
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Build packages
+        run: npm run build
+
+      - name: Test (browser mode)
+        run: npm test
+
+      - name: Validate published packages (publint, attw)
+        run: npm run check:packages
+
+      - name: Pack (dry run)
+        run: npm pack --dry-run --workspaces
+
+      - name: Build Storybook
+        run: npm run build-storybook
+
+      - name: Build examples site
+        run: npm run build-examples

@@ -1,0 +1,8 @@
+dist/
+storybook-static/
+site/
+coverage/
+.vitest/
+node_modules/
+package-lock.json
+CHANGELOG.md
