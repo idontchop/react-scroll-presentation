@@ -158,6 +158,27 @@ describe("<scroll-presentation>", () => {
     expect(names).toEqual(["three"]);
   });
 
+  test("does not report the first slide when slides are added after it connects", async () => {
+    const presentation = document.createElement("scroll-presentation");
+    document.body.append(presentation);
+    const names: string[] = [];
+    presentation.addEventListener("slidechange", (event) =>
+      names.push(event.detail.name),
+    );
+    presentation.innerHTML = `<scroll-slide name="a" style="height: 300px"></scroll-slide><scroll-slide name="b" style="height: 300px"></scroll-slide>`;
+    await frames(3);
+    expect(names).toEqual([]);
+    expect(presentation.currentSlide).toBe("a");
+  });
+
+  test("stops measuring once the slides settle", async () => {
+    const presentation = mount(scroller);
+    await frames(4);
+    const measure = vi.spyOn(presentation, "getBoundingClientRect");
+    await frames(6);
+    expect(measure).not.toHaveBeenCalled();
+  });
+
   test("scrollToSlide accepts a name or an index", () => {
     const presentation = mount(scroller);
     expect(presentation.scrollToSlide("three")).toBe(true);

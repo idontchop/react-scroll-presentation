@@ -283,8 +283,7 @@ export class ScrollPresentationElement extends Base {
   /** Unpinned top of each slide, relative to the start of the presentation's scrollable content. */
   #tops: number[] = [];
   #heights: number[] = [];
-  /** Document offset of the presentation (full-screen mode). */
-  #offset = 0;
+  #observed = new Set<Element>();
   #current = -1;
   #reported = -1;
   #dirty = true;
@@ -314,6 +313,7 @@ export class ScrollPresentationElement extends Base {
     this.#unlisten();
     this.#mutations?.disconnect();
     this.#sizes?.disconnect();
+    this.#observed.clear();
     this.#mutations = undefined;
     this.#sizes = undefined;
     if (this.#frame) cancelAnimationFrame(this.#frame);
@@ -376,7 +376,9 @@ export class ScrollPresentationElement extends Base {
       return false;
     }
     const scroll = {
-      top: this.fullScreen ? this.#offset + top : top,
+      top: this.fullScreen
+        ? window.scrollY + this.getBoundingClientRect().top + top
+        : top,
       behavior: options.behavior,
     };
     (this.fullScreen ? window : this).scrollTo(scroll);
@@ -420,9 +422,15 @@ export class ScrollPresentationElement extends Base {
     );
 
     if (this.#sizes) {
-      this.#sizes.disconnect();
-      this.#sizes.observe(this);
-      for (const slide of slides) this.#sizes.observe(slide);
+      // Observe only new slides: every observe() call reports a size, which would trigger another measurement.
+      const current = new Set<Element>([this, ...slides]);
+      for (const element of this.#observed) {
+        if (!current.has(element)) this.#sizes.unobserve(element);
+      }
+      for (const element of current) {
+        if (!this.#observed.has(element)) this.#sizes.observe(element);
+      }
+      this.#observed = current;
     }
 
     // Pinned slides are translated and the header is sticky, so measure them unpinned for one layout.
@@ -437,12 +445,15 @@ export class ScrollPresentationElement extends Base {
     this.#heights = slides.map((slide) => slide.offsetHeight);
     this.removeAttribute(MEASURING);
 
-    this.#offset = box.top + window.scrollY;
     this.#slides = slides;
   }
 
+  /**
+   * Scroll position relative to the start of the slides. In full-screen mode it's read from the presentation's
+   * box each time, so content shifting above the presentation can't make it stale.
+   */
   #position(): number {
-    return this.fullScreen ? window.scrollY - this.#offset : this.scrollTop;
+    return this.fullScreen ? -this.getBoundingClientRect().top : this.scrollTop;
   }
 
   /**
@@ -482,7 +493,8 @@ export class ScrollPresentationElement extends Base {
     const previous = this.#reported;
     this.#reported = current;
     const slide = this.#slides[current];
-    if (current !== previous && slide) {
+    // Without a baseline yet (no slides when it connected), the first slide in view sets one without an event.
+    if (previous !== -1 && current !== previous && slide) {
       const detail: SlideChangeDetail = {
         name: slideName(slide, current),
         index: current,
