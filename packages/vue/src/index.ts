@@ -6,7 +6,7 @@ import {
   type SlideChangeDetail,
 } from "@scroll-presentation/core";
 
-export * from "./types";
+export * from "./types.js";
 export {
   EFFECTS,
   ScrollPresentationElement,

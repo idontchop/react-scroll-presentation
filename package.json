@@ -23,7 +23,7 @@
     "check:packages": "npm run check:package --workspaces",
     "storybook": "storybook dev -p 6006 -c packages/react/.storybook",
     "storybook:core": "storybook dev -p 6007 -c packages/core/.storybook",
-    "build-storybook": "storybook build -c packages/core/.storybook -o storybook-static/core && storybook build -c packages/react/.storybook -o storybook-static",
+    "build-storybook": "storybook build -c packages/react/.storybook -o storybook-static && storybook build -c packages/core/.storybook -o storybook-static/core",
     "playground": "vite examples/react",
     "playground:dist": "npm run build && vite examples/react --mode dist",
     "playground:vanilla": "vite examples/vanilla",

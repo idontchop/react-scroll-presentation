@@ -28,69 +28,69 @@ Phase 5 replaces these components, so most of these items go away rather than be
 
 ### 2.1 `Presentation` (`src/components/Presentation.tsx`)
 
-| # | Problem | Location | Fix |
-|---|---|---|---|
-| P1 | Scroll listener cleanup **adds** a listener instead of removing it, so listeners pile up on every scroll | line 130 | `removeEventListener` |
-| P2 | Scroll effect depends on `[scrollTop]`, so the listener is torn down and re-added on **every scroll event** | line 134 | register once (`[]` / `[fullScreen]`); read latest values through a ref; throttle with `requestAnimationFrame` |
-| P3 | `scrollRef.current.scrollY` doesn't exist on elements (always `undefined`); `scrolling` state is never read | line 125 | remove `scrolling`, or use `scrollTop` |
-| P4 | Operator-precedence bug: `scrollableHeight - scrollRef.current ? … : 0` evaluates as `(scrollableHeight - el) ? …`, so `scrollHeight` is wrong | lines 228–229 | add parentheses |
-| P5 | `props: any`. No typed public API | line 29 | define `PresentationProps { fullScreen?, className?, children }` |
-| P6 | Child refs passed through `cloneElement` are always `undefined` (`childrenRefs.current[i]` never set). The code admits this ("Hack applied…") and measures `presentationRef.children` instead | lines 141–144, 170–178 | let slides register via context, or measure with `ResizeObserver` |
-| P7 | Heights are measured only when `childClones` / `scrollTop` change, so dynamic content and window resizes are missed ("doesn't work because child heights can change") | line 186 | `ResizeObserver` on the container and slides |
-| P8 | Children are cloned into **state** (`childClones`), which causes an extra render and stale props | lines 136–150 | render children directly; pass `startScroll` / `endScroll` via context keyed by index |
-| P9 | Assumes `props.children` is an array (`props.children[i]`, `props.children[0].props`) and crashes with a single child or fragments | lines 95–99, 204 | `React.Children.toArray` or the context-registration pattern |
-| P10 | Debug `console.log`s and an empty effect left in the library | lines 152–164, 200–205 | delete |
-| P11 | `setScrollToSlide` is recreated every render, so every consumer re-renders | context value, lines 210–231 | `useCallback` + `useMemo` on the context value |
-| P12 | Reads `window.innerHeight` during render (breaks SSR) | lines 213–214 | track viewport height in state, set in an effect |
-| P13 | `scrollToOptions.behavior` is typed as `string`, which is why `window.scrollTo(options)` "didn't work" (`// wtf`) | lines 49–54 | type it as `ScrollToOptions`; expose `behavior: 'smooth'` as an option |
-| P14 | Default context value has a no-op `setScrollToSlide` and no type | line 12 | export a typed `PresentationContextValue`, plus a `usePresentation()` hook |
-| P15 | `ScrollContext.type.ts` is defined but unused, and it doesn't match the real context shape | `ScrollContext.type.ts` | delete it or make it the context type |
+| #   | Problem                                                                                                                                                                                       | Location                     | Fix                                                                                                            |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| P1  | Scroll listener cleanup **adds** a listener instead of removing it, so listeners pile up on every scroll                                                                                      | line 130                     | `removeEventListener`                                                                                          |
+| P2  | Scroll effect depends on `[scrollTop]`, so the listener is torn down and re-added on **every scroll event**                                                                                   | line 134                     | register once (`[]` / `[fullScreen]`); read latest values through a ref; throttle with `requestAnimationFrame` |
+| P3  | `scrollRef.current.scrollY` doesn't exist on elements (always `undefined`); `scrolling` state is never read                                                                                   | line 125                     | remove `scrolling`, or use `scrollTop`                                                                         |
+| P4  | Operator-precedence bug: `scrollableHeight - scrollRef.current ? … : 0` evaluates as `(scrollableHeight - el) ? …`, so `scrollHeight` is wrong                                                | lines 228–229                | add parentheses                                                                                                |
+| P5  | `props: any`. No typed public API                                                                                                                                                             | line 29                      | define `PresentationProps { fullScreen?, className?, children }`                                               |
+| P6  | Child refs passed through `cloneElement` are always `undefined` (`childrenRefs.current[i]` never set). The code admits this ("Hack applied…") and measures `presentationRef.children` instead | lines 141–144, 170–178       | let slides register via context, or measure with `ResizeObserver`                                              |
+| P7  | Heights are measured only when `childClones` / `scrollTop` change, so dynamic content and window resizes are missed ("doesn't work because child heights can change")                         | line 186                     | `ResizeObserver` on the container and slides                                                                   |
+| P8  | Children are cloned into **state** (`childClones`), which causes an extra render and stale props                                                                                              | lines 136–150                | render children directly; pass `startScroll` / `endScroll` via context keyed by index                          |
+| P9  | Assumes `props.children` is an array (`props.children[i]`, `props.children[0].props`) and crashes with a single child or fragments                                                            | lines 95–99, 204             | `React.Children.toArray` or the context-registration pattern                                                   |
+| P10 | Debug `console.log`s and an empty effect left in the library                                                                                                                                  | lines 152–164, 200–205       | delete                                                                                                         |
+| P11 | `setScrollToSlide` is recreated every render, so every consumer re-renders                                                                                                                    | context value, lines 210–231 | `useCallback` + `useMemo` on the context value                                                                 |
+| P12 | Reads `window.innerHeight` during render (breaks SSR)                                                                                                                                         | lines 213–214                | track viewport height in state, set in an effect                                                               |
+| P13 | `scrollToOptions.behavior` is typed as `string`, which is why `window.scrollTo(options)` "didn't work" (`// wtf`)                                                                             | lines 49–54                  | type it as `ScrollToOptions`; expose `behavior: 'smooth'` as an option                                         |
+| P14 | Default context value has a no-op `setScrollToSlide` and no type                                                                                                                              | line 12                      | export a typed `PresentationContextValue`, plus a `usePresentation()` hook                                     |
+| P15 | `ScrollContext.type.ts` is defined but unused, and it doesn't match the real context shape                                                                                                    | `ScrollContext.type.ts`      | delete it or make it the context type                                                                          |
 
 ### 2.2 `ConfigurableSlide` (`src/ConfigurableSlide.tsx`)
 
-| # | Problem | Location | Fix |
-|---|---|---|---|
-| C1 | Effect behavior depends on **prop order** (`Object.keys(props)`), so `<X fadeOut slideIn>` ≠ `<X slideIn fadeOut>` | lines 101–115 | define an explicit precedence, or a single `effect` prop |
-| C2 | `Object.assign(a[0], b[0])` mutates objects returned by config functions | lines 112, 138 | spread into new objects |
-| C3 | Effect props are typed `any`; `slideMe?: Slide` is the wrong type; `testOverWrite` is a dev leftover | lines 8–20 | a discriminated union per effect with typed params |
-| C4 | `convertHeight` uses `parseInt` on the multiplier, so fractions (`context1.5`) silently truncate despite the "done apr 22" note | lines 86–87 | `parseFloat`; add unit tests |
-| C5 | Magic string heights (`"context2"`, `"children3"`) are an implicit mini-DSL | `convertHeight` | use a typed `{ unit: 'viewport' \| 'content', factor: number }` |
-| C6 | Effects have incomplete dependency arrays (`[context.scroll, context.height]`, `[y, yFullView]`), so prop changes don't restyle | lines 180, 205 | include props, or derive styles with `useMemo` (no state needed) |
-| C7 | Style is stored in three `useState`s and recomputed in effects, which costs an extra render per scroll frame | lines 47–49, 189–205 | compute styles during render with `useMemo` |
-| C8 | Leftover dev logging in the scroll path | line 160 | remove |
-| C9 | Every child is wrapped in an extra `<div>` and needlessly passed through `cloneElement(e)` | end of file | render `e` directly |
-| C10 | `startScroll` (and `endScroll` from Presentation) are internal props that leak into the public API | props interface | move to context |
-| C11 | Inline `position: sticky` header duplicates `Header.tsx` and `StyleConfig.header` | render | keep a single implementation |
+| #   | Problem                                                                                                                         | Location             | Fix                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------- |
+| C1  | Effect behavior depends on **prop order** (`Object.keys(props)`), so `<X fadeOut slideIn>` ≠ `<X slideIn fadeOut>`              | lines 101–115        | define an explicit precedence, or a single `effect` prop         |
+| C2  | `Object.assign(a[0], b[0])` mutates objects returned by config functions                                                        | lines 112, 138       | spread into new objects                                          |
+| C3  | Effect props are typed `any`; `slideMe?: Slide` is the wrong type; `testOverWrite` is a dev leftover                            | lines 8–20           | a discriminated union per effect with typed params               |
+| C4  | `convertHeight` uses `parseInt` on the multiplier, so fractions (`context1.5`) silently truncate despite the "done apr 22" note | lines 86–87          | `parseFloat`; add unit tests                                     |
+| C5  | Magic string heights (`"context2"`, `"children3"`) are an implicit mini-DSL                                                     | `convertHeight`      | use a typed `{ unit: 'viewport' \| 'content', factor: number }`  |
+| C6  | Effects have incomplete dependency arrays (`[context.scroll, context.height]`, `[y, yFullView]`), so prop changes don't restyle | lines 180, 205       | include props, or derive styles with `useMemo` (no state needed) |
+| C7  | Style is stored in three `useState`s and recomputed in effects, which costs an extra render per scroll frame                    | lines 47–49, 189–205 | compute styles during render with `useMemo`                      |
+| C8  | Leftover dev logging in the scroll path                                                                                         | line 160             | remove                                                           |
+| C9  | Every child is wrapped in an extra `<div>` and needlessly passed through `cloneElement(e)`                                      | end of file          | render `e` directly                                              |
+| C10 | `startScroll` (and `endScroll` from Presentation) are internal props that leak into the public API                              | props interface      | move to context                                                  |
+| C11 | Inline `position: sticky` header duplicates `Header.tsx` and `StyleConfig.header`                                               | render               | keep a single implementation                                     |
 
 ### 2.3 Style engines (`src/lib/StyleConfig.ts`, `src/lib/ChildrenConfig.ts`)
 
-| # | Problem | Location | Fix |
-|---|---|---|---|
-| S1 | **Bug:** `StyleConfig.getDefaults` returns `[params]` (an array), and callers assign it to `params`, so `params.hold` is always `undefined`. `fadeOut={{hold: 2}}` is ignored | StyleConfig lines 22, 41, 132 | return the object |
-| S2 | Both `getDefaults` functions **mutate the user's prop object** (`params[key] = …`) | StyleConfig line 17, ChildrenConfig line 56 | `{...defaultParams, ...params}` (already commented out in the code) |
-| S3 | Debug borders shipped in production styles (`1px yellow solid`, `2px solid green`) | ChildrenConfig line 136, StyleConfig line 135 | remove |
-| S4 | `slideOut` returns invalid CSS (`height: "slideOut"`, `position: "slideOut"`) | StyleConfig line 95 | implement it or remove it |
-| S5 | `revealSlideIn` is documented as "Not Working". Both branches set `translateX(-100%)` | ChildrenConfig line 220 | implement it with CSS keyframes, or remove it |
-| S6 | Typed as `{[name: string]: Function}`, so lookups and arguments are not type-checked | both files | typed record of effect functions |
-| S7 | `StyleKeys` / `WrapperKeys` hand-roll a subset of CSS with wrong types (`top: number` only, `opacity` string vs number) | `style.types.ts` | use `React.CSSProperties` |
-| S8 | `SlideStyle` default export is unused | `style.types.ts` | delete |
-| S9 | `transition` uses `new Array(n).fill({})` and then mutates objects inside the `map` | ChildrenConfig line 126 | `Array.from({length: n}, …)` |
-| S10 | Magic numbers (`slideBy = 25`, `yFullView/5`, `opacity 0.8`) | throughout | make them named, documented params |
+| #   | Problem                                                                                                                                                                       | Location                                      | Fix                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------- |
+| S1  | **Bug:** `StyleConfig.getDefaults` returns `[params]` (an array), and callers assign it to `params`, so `params.hold` is always `undefined`. `fadeOut={{hold: 2}}` is ignored | StyleConfig lines 22, 41, 132                 | return the object                                                   |
+| S2  | Both `getDefaults` functions **mutate the user's prop object** (`params[key] = …`)                                                                                            | StyleConfig line 17, ChildrenConfig line 56   | `{...defaultParams, ...params}` (already commented out in the code) |
+| S3  | Debug borders shipped in production styles (`1px yellow solid`, `2px solid green`)                                                                                            | ChildrenConfig line 136, StyleConfig line 135 | remove                                                              |
+| S4  | `slideOut` returns invalid CSS (`height: "slideOut"`, `position: "slideOut"`)                                                                                                 | StyleConfig line 95                           | implement it or remove it                                           |
+| S5  | `revealSlideIn` is documented as "Not Working". Both branches set `translateX(-100%)`                                                                                         | ChildrenConfig line 220                       | implement it with CSS keyframes, or remove it                       |
+| S6  | Typed as `{[name: string]: Function}`, so lookups and arguments are not type-checked                                                                                          | both files                                    | typed record of effect functions                                    |
+| S7  | `StyleKeys` / `WrapperKeys` hand-roll a subset of CSS with wrong types (`top: number` only, `opacity` string vs number)                                                       | `style.types.ts`                              | use `React.CSSProperties`                                           |
+| S8  | `SlideStyle` default export is unused                                                                                                                                         | `style.types.ts`                              | delete                                                              |
+| S9  | `transition` uses `new Array(n).fill({})` and then mutates objects inside the `map`                                                                                           | ChildrenConfig line 126                       | `Array.from({length: n}, …)`                                        |
+| S10 | Magic numbers (`slideBy = 25`, `yFullView/5`, `opacity 0.8`)                                                                                                                  | throughout                                    | make them named, documented params                                  |
 
 ### 2.4 Thin wrappers and dev components
 
-| # | Problem | Fix |
-|---|---|---|
-| W1 | `HorizontalSlide`, `VerticalSlide`, and `Header` are not exported from `src/index.ts`, but the README advertises them | export them, or remove them from the README |
-| W2 | `HorizontalSlide` passes `slideIn={{}}` **before** `{...props}`, so a user `slideIn` overrides it entirely | merge the params |
-| W3 | `VerticalSlide` is just a re-export of `ConfigurableSlide` with no behavior | document it as an alias, or drop it |
-| W4 | `Header` is marked "UNDER DEVELOPMENT" and duplicates ConfigurableSlide's `header` | consolidate |
-| W5 | `HorizontalTest` is a dev-only component ("unpredictable results") with debug borders and logs, imported as `HorizontalText` in stories | delete it, or move it to `stories/` |
-| W6 | `HelloWorld` (a demo) is **exported from the library** and adds a `window` scroll listener on **every render**, never removed | stop exporting it; move it to `stories/`; delete the listener |
-| W7 | `Slide` interface (`before`, `after`, `scroll`, `left`, `hold`) has many props that nothing reads | trim it to the real API |
-| W8 | Unused imports (`useState`, `useEffect`, `useRef`, `PresentationContext`) across wrappers and stories | let ESLint auto-fix |
-| W9 | Stories load an external image from a personal site and use legacy CSF 2 | use local assets; migrate to CSF 3 with `args` / `argTypes` |
-| W10 | Accessibility: no `prefers-reduced-motion` handling; scroll-jacked layouts lack ARIA landmarks | honor reduced motion; give slides `role="region"` and `aria-label={title}` |
+| #   | Problem                                                                                                                                 | Fix                                                                        |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| W1  | `HorizontalSlide`, `VerticalSlide`, and `Header` are not exported from `src/index.ts`, but the README advertises them                   | export them, or remove them from the README                                |
+| W2  | `HorizontalSlide` passes `slideIn={{}}` **before** `{...props}`, so a user `slideIn` overrides it entirely                              | merge the params                                                           |
+| W3  | `VerticalSlide` is just a re-export of `ConfigurableSlide` with no behavior                                                             | document it as an alias, or drop it                                        |
+| W4  | `Header` is marked "UNDER DEVELOPMENT" and duplicates ConfigurableSlide's `header`                                                      | consolidate                                                                |
+| W5  | `HorizontalTest` is a dev-only component ("unpredictable results") with debug borders and logs, imported as `HorizontalText` in stories | delete it, or move it to `stories/`                                        |
+| W6  | `HelloWorld` (a demo) is **exported from the library** and adds a `window` scroll listener on **every render**, never removed           | stop exporting it; move it to `stories/`; delete the listener              |
+| W7  | `Slide` interface (`before`, `after`, `scroll`, `left`, `hold`) has many props that nothing reads                                       | trim it to the real API                                                    |
+| W8  | Unused imports (`useState`, `useEffect`, `useRef`, `PresentationContext`) across wrappers and stories                                   | let ESLint auto-fix                                                        |
+| W9  | Stories load an external image from a personal site and use legacy CSF 2                                                                | use local assets; migrate to CSF 3 with `args` / `argTypes`                |
+| W10 | Accessibility: no `prefers-reduced-motion` handling; scroll-jacked layouts lack ARIA landmarks                                          | honor reduced motion; give slides `role="region"` and `aria-label={title}` |
 
 ---
 
@@ -140,6 +140,7 @@ core replaces.
 Skip unit tests for `StyleConfig` / `ChildrenConfig`; the core replaces them.
 
 ---
+
 ## Phase 5 — Framework-free core with web components
 
 Goal: the core implements the whole presentation: the elements, their effects and their behaviour. Native CSS
@@ -149,8 +150,12 @@ thread instead of re-rendering on every scroll event (P2, C7).
 
 ```html
 <scroll-presentation full-screen>
-  <scroll-slide name="Intro" effect="fade-out" hold="2">…any HTML…</scroll-slide>
-  <scroll-slide name="Stages" effect="transition" scroll-speed="6">…</scroll-slide>
+  <scroll-slide name="Intro" effect="fade-out" hold="2"
+    >…any HTML…</scroll-slide
+  >
+  <scroll-slide name="Stages" effect="transition" scroll-speed="6"
+    >…</scroll-slide
+  >
 </scroll-presentation>
 ```
 
@@ -166,6 +171,7 @@ written this way. It fails until the core exists, and Phase 4 turns it into the 
    - The core's `styles.css` implements the effects and their options.
 
    Write the Phase 4 acceptance tests against this contract before implementing it.
+
 2. **Follow these element rules.**
    - Never clone, wrap or move children; the page or framework owns the slide content.
    - Use light DOM, not shadow DOM, so user styles, `position: sticky` and the preset stylesheet apply.
@@ -190,6 +196,7 @@ written this way. It fails until the core exists, and Phase 4 turns it into the 
    - clean up observers in `disconnectedCallback`.
 
    It must never write styles from a scroll listener.
+
 6. **Plan for unsupported browsers and reduced motion.** Gate the presets behind
    `@supports (animation-timeline: view())`. Decide whether older browsers get a static layout (slides simply
    appear) or a scroll-timeline polyfill. Honour `prefers-reduced-motion`.
@@ -226,6 +233,7 @@ written this way. It fails until the core exists, and Phase 4 turns it into the 
      references so `tsc -b` builds `core` before the connectors.
    - **Storybook:** one per framework, or Storybook composition to show them in one UI. The core's stories use
      plain HTML.
+
 8. **Write thin connectors.** Each one contains only:
    - TypeScript typings for the tags, attributes and event;
    - one helper: a React `usePresentation(ref)` hook, a Vue composable, or an Angular directive or service, each
@@ -237,12 +245,14 @@ written this way. It fails until the core exists, and Phase 4 turns it into the 
    `ConfigurableSlide` as one-line wrappers that render the tags, to keep the familiar names.
 
 **Trade-offs of this design:**
+
 - Each framework still needs its own tag typings; that is most of what's left in a connector.
 - Attribute values are strings, so structured options need element properties.
 - Server-rendered pages show the layout and CSS effects before JavaScript loads, but not navigation or
   current-slide tracking.
 
 ---
+
 ## Phase 6 — Publishing to npm
 
 Goal: publish every package from GitHub Actions. Nothing is published from a developer machine, and the build
@@ -259,6 +269,7 @@ output is never committed. As of 2026-11-17, the name `react-scroll-presentation
    - set `publishConfig.access: "public"` for scoped packages.
 
    Add a `LICENSE` file. Remove `dist/` from git and add it to `.gitignore`.
+
 3. **Run CI on every pull request.** Extend the Phase 4 GitHub Actions workflow to cover all workspace packages:
    `npm ci` → lint → type-check (`tsc`) → tests (install Playwright browsers for browser-mode tests) → build →
    `storybook build`. Make the workflow a required check on `main`.
@@ -274,6 +285,7 @@ output is never committed. As of 2026-11-17, the name `react-scroll-presentation
 
    npm then adds provenance attestations automatically
    ([npm docs](https://github.com/npm/documentation/blob/main/content/packages-and-modules/securing-your-code/trusted-publishers.mdx)).
+
 7. **Use pre-releases while the API settles.** Publish betas under the `next` dist-tag (Changesets pre mode)
    until the Phase 5 API is stable. Then choose the first stable version: `0.x` signals an unstable API,
    `1.0.0` a stable one.

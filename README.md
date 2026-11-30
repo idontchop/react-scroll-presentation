@@ -46,4 +46,5 @@ The playground is a small Vite app that imports `react-scroll-presentation` like
 `examples/react/src/App.tsx` to try changes in a browser.
 
 ## Contributors
+
 Seeking Contributors.

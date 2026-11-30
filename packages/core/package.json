@@ -52,6 +52,6 @@
   },
   "scripts": {
     "build": "rollup -c",
-    "check:package": "publint --strict && attw --pack ."
+    "check:package": "publint --strict && attw --pack . --exclude-entrypoints styles.css"
   }
 }
