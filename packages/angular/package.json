@@ -1,0 +1,39 @@
+{
+  "name": "ng-scroll-presentation",
+  "version": "0.0.0",
+  "description": "Scroll-driven presentations for Angular, built on the @scroll-presentation/core web components",
+  "keywords": [
+    "angular",
+    "scroll",
+    "presentation",
+    "scroll-driven-animations",
+    "scrollytelling"
+  ],
+  "license": "MIT",
+  "author": "Nathan Dunn",
+  "homepage": "https://idontchop.github.io/react-scroll-presentation/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/idontchop/react-scroll-presentation.git",
+    "directory": "packages/angular"
+  },
+  "bugs": "https://github.com/idontchop/react-scroll-presentation/issues",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json"
+  },
+  "dependencies": {
+    "@scroll-presentation/core": "0.0.0",
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "@angular/core": ">=21.0.0"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "name": "vue-scroll-presentation",
+  "version": "0.0.0",
+  "description": "Scroll-driven presentations for Vue, built on the @scroll-presentation/core web components",
+  "keywords": [
+    "vue",
+    "scroll",
+    "presentation",
+    "scroll-driven-animations",
+    "scrollytelling"
+  ],
+  "license": "MIT",
+  "author": "Nathan Dunn",
+  "homepage": "https://idontchop.github.io/react-scroll-presentation/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/idontchop/react-scroll-presentation.git",
+    "directory": "packages/vue"
+  },
+  "bugs": "https://github.com/idontchop/react-scroll-presentation/issues",
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "*.css"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "vite build && vue-tsc -p tsconfig.build.json",
+    "check:package": "publint --strict && attw --pack . --profile esm-only"
+  },
+  "dependencies": {
+    "@scroll-presentation/core": "0.0.0"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

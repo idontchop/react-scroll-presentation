@@ -1,35 +1,97 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+import { playwright } from "@vitest/browser-playwright";
+import react from "@vitejs/plugin-react";
+import vue from "@vitejs/plugin-vue";
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 
-import { defineConfig } from 'vitest/config';
+const path = (relative: string) =>
+  fileURLToPath(new URL(relative, import.meta.url));
 
-import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
+// Tests import package sources, not builds, so they run without `npm run build`.
+const alias = [
+  {
+    find: /^@scroll-presentation\/core\/styles\.css$/,
+    replacement: path("packages/core/src/styles.css"),
+  },
+  {
+    find: /^@scroll-presentation\/core$/,
+    replacement: path("packages/core/src/index.ts"),
+  },
+  {
+    find: /^react-scroll-presentation$/,
+    replacement: path("packages/react/src/index.ts"),
+  },
+  {
+    find: /^vue-scroll-presentation$/,
+    replacement: path("packages/vue/src/index.ts"),
+  },
+  {
+    find: /^ng-scroll-presentation$/,
+    replacement: path("packages/angular/src/index.ts"),
+  },
+];
 
-import { playwright } from '@vitest/browser-playwright';
+// Scroll-driven animations and layout need a real browser; jsdom can't run them.
+const browser = {
+  enabled: true,
+  headless: true,
+  provider: playwright(),
+  instances: [{ browser: "chromium" as const }],
+  viewport: { width: 1280, height: 720 },
+};
 
-const dirname =
-  typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
-
-// More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
+  resolve: { alias },
   test: {
     projects: [
       {
         extends: true,
-        plugins: [
-          // The plugin will run tests for the stories defined in your Storybook config
-          // See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
-          storybookTest({ configDir: path.join(dirname, '.storybook') }),
-        ],
         test: {
-          name: 'storybook',
-          browser: {
-            enabled: true,
-            headless: true,
-            provider: playwright({}),
-            instances: [{ browser: 'chromium' }],
-          },
+          name: "core",
+          include: ["packages/core/test/**/*.test.ts"],
+          browser,
         },
+      },
+      {
+        extends: true,
+        plugins: [react()],
+        test: {
+          name: "react",
+          include: ["packages/react/test/**/*.test.tsx"],
+          browser,
+        },
+      },
+      {
+        extends: true,
+        plugins: [vue()],
+        test: {
+          name: "vue",
+          include: ["packages/vue/test/**/*.test.ts"],
+          browser,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "angular",
+          include: ["packages/angular/test/**/*.test.ts"],
+          browser,
+        },
+      },
+      {
+        extends: true,
+        plugins: [
+          storybookTest({ configDir: path("packages/core/.storybook") }),
+        ],
+        test: { name: "storybook-core", browser },
+      },
+      {
+        extends: true,
+        plugins: [
+          storybookTest({ configDir: path("packages/react/.storybook") }),
+        ],
+        test: { name: "storybook-react", browser },
       },
     ],
   },
